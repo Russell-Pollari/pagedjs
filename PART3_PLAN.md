@@ -1,5 +1,19 @@
 # Part3 paginator: plan for this fork
 
+## Status (2026-12-01)
+
+Built on branch `part3`, cut from `v0.4.3`. Local commits only; nothing pushed.
+
+| Phase | State |
+|---|---|
+| 0. Fixtures and page-map harness | Done |
+| 1. Thin fork | Done. Also fixed a text-loss bug in stock 0.4.3 found on the way (`part3/BASELINE_CHANGES.md`) |
+| 2. `paginate()` and the isolated host | Done |
+| 3. Hollow out | Partly. Engine is 181 KB, down from 498 KB. `@page` is still parsed by the stock at-page handler |
+| 4. Try it in Part3 | pdf-render: done, on a local branch of the services repo. App: not wired yet |
+
+How to use it and what is left: `part3/README.md`.
+
 Goal: one pagination engine for Part3's browser previews and server PDFs, so a
 preview and its PDF break pages in the same place. Built from Paged.js, shaped
 for our use case: HTML and styles in, a preview and a page map out.
