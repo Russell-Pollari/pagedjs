@@ -8,7 +8,24 @@ import commonjs from "@rollup/plugin-commonjs";
 import json from "@rollup/plugin-json";
 import terser from "@rollup/plugin-terser";
 
-const base = () => [nodeResolve({ extensions: [".cjs", ".mjs", ".js"] }), commonjs({ include: "node_modules/**" }), json()];
+import path from "node:path";
+
+// The engine parses and regenerates CSS; it never validates it. See
+// src/part3/csstree-lean.js.
+const lean = () => ({
+	name: "part3-lean-css-tree",
+	resolveId(source, importer) {
+		if (source === "css-tree" && importer && !importer.endsWith("csstree-lean.js")) {
+			return path.resolve("src/part3/csstree-lean.js");
+		}
+		if (/^source-map(\/|$)/.test(source)) {
+			return path.resolve("src/part3/source-map-stub.js");
+		}
+		return null;
+	}
+});
+
+const base = () => [lean(), nodeResolve({ extensions: [".cjs", ".mjs", ".js"] }), commonjs({ include: "node_modules/**" }), json()];
 const ENGINE_INPUT = "src/part3/engine-entry.js";
 const VIRTUAL = "virtual:part3-engine-source";
 

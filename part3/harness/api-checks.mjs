@@ -77,6 +77,28 @@ const open = async () => {
 	await page.close();
 }
 
+// Break hints written in the markup work with no CSS for the paginator to parse.
+{
+	const page = await open();
+	const result = await page.evaluate(async () => {
+		const block = (id, extra = "") => `<div id="${id}" ${extra}><p>${id}. ${"Lorem ipsum dolor sit amet. ".repeat(40)}</p></div>`;
+		const html = block("a") + block("b", "data-break-before=\"page\"") + block("c") + block("d") + block("e", "style=\"break-inside: avoid\"") + block("f");
+		const out = await window.Part3Paginate.paginate({
+			html,
+			hostCss: "body { font: 14px/1.4 Helvetica, Arial, sans-serif; } p { margin: 0 0 8px; }",
+			page: { size: "letter", margins: { top: "2cm", right: "2cm", bottom: "2cm", left: "2cm" } },
+		});
+		const pageOf = (id) => out.pageMap.findIndex((entry) => new RegExp(`^${id}\\.`).test(entry.head)) + 1;
+		const pagesHolding = (id) => Array.from(out.frame.contentDocument.querySelectorAll(".pagedjs_page")).filter((pageElement) => pageElement.querySelector(`[id="${id}"], [data-id="${id}"]`)).length;
+		const found = { b: pageOf("b"), e: pagesHolding("e"), d: pagesHolding("d"), pages: out.pageCount, warnings: out.warnings };
+		out.destroy();
+		return found;
+	});
+	check("data-break-before=\"page\" starts a page", result.b === 2, JSON.stringify(result));
+	check("inline break-inside: avoid keeps a block whole", result.e === 1 && !result.warnings.length);
+	await page.close();
+}
+
 // Aborting rejects and leaves nothing behind; a new call replaces the shown frame.
 {
 	const fixture = readFixture("report-long");

@@ -3,7 +3,8 @@
 // file and call run() with the same request, which is what makes a preview
 // and its PDF break pages in the same places.
 
-import Previewer from "../polyfill/previewer.js";
+import BasePreviewer from "../polyfill/previewer-base.js";
+import { HANDLERS } from "./handlers.js";
 import { buildPageCss, buildRunningHtml } from "./page-config.js";
 
 const VERSION = "part3-1";
@@ -70,7 +71,7 @@ export async function run(request) {
 	];
 	(await Promise.all(loads)).forEach(note);
 
-	const previewer = new Previewer({ schedule: "immediate" });
+	const previewer = new BasePreviewer({ schedule: "immediate", handlers: HANDLERS });
 	const controller = new AbortController();
 	if (request.id) {
 		active.set(request.id, controller);
