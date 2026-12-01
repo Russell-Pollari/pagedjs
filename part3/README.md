@@ -73,6 +73,12 @@ node part3/harness/bundle-size.mjs
 SPECS_CHROMIUM=<path to chrome> npx jest --config=specs/jest.config.js   # upstream specs, Node 18
 ```
 
+Against a running pdf-render (does the PDF break where the preview does?):
+
+```sh
+PDF_RENDER_URL=http://localhost:8099 PDF_RENDER_TOKEN=... node part3/harness/pdf-trial.mjs --engine part3
+```
+
 Fixtures in `part3/fixtures/local/` and their baselines are ignored by git:
 put real documents there.
 
