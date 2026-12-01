@@ -1,4 +1,5 @@
 import Layout from "./layout.js";
+import { measureScale } from "../utils/utils.js";
 import EventEmitter from "event-emitter";
 
 /**
@@ -41,7 +42,11 @@ class Page {
 		let footnotesArea = page.querySelector(".pagedjs_footnote_area");
 
 
-		let size = area.getBoundingClientRect();
+		// Layout pixels: a scale transform on an ancestor must not change the
+		// column the content is laid out in.
+		let scale = measureScale(area);
+		let rect = area.getBoundingClientRect();
+		let size = { width: rect.width / scale.x, height: rect.height / scale.y };
 
 
 		area.style.columnWidth = Math.round(size.width) + "px";

@@ -5,6 +5,7 @@ import Chunker from "../chunker/chunker.js";
 import Polisher from "../polisher/polisher.js";
 
 import { initializeHandlers, registerHandlers } from "../utils/handlers.js";
+import { pageMap } from "../utils/pagemap.js";
 
 class Previewer {
 	constructor(options) {
@@ -133,7 +134,42 @@ class Previewer {
 			});
 	}
 
-	async preview(content, stylesheets, renderTo) {
+	/**
+	 * @param {string|Node} content the document to paginate
+	 * @param {Array} stylesheets urls, or objects of {name: cssText}
+	 * @param {Element} renderTo where the pages are built
+	 * @param {object} [options] options for this run
+	 * @param {AbortSignal} [options.signal] aborting it stops the layout; the promise rejects with an AbortError
+	 * @returns {Promise<Chunker>} the flow, with `pageMap` and `warnings`
+	 */
+	async preview(content, stylesheets, renderTo, options = {}) {
+		const signal = options.signal;
+		const onAbort = () => this.chunker.abort();
+		if (signal) {
+			if (signal.aborted) {
+				this.chunker.abort();
+			}
+			signal.addEventListener("abort", onAbort, { once: true });
+		}
+		try {
+			return await this.runPreview(content, stylesheets, renderTo);
+		} finally {
+			signal && signal.removeEventListener("abort", onAbort);
+		}
+	}
+
+	/**
+	 * Remove everything a preview added to the document: the pages and the
+	 * stylesheets the polisher inserted.
+	 * @returns {void}
+	 */
+	destroy() {
+		this.chunker.abort();
+		this.chunker.pagesArea && this.chunker.destroy();
+		this.polisher.styleEl && this.polisher.destroy();
+	}
+
+	async runPreview(content, stylesheets, renderTo) {
 
 		await this.hooks.beforePreview.trigger(content, renderTo);
 
@@ -150,6 +186,7 @@ class Previewer {
 		this.handlers = this.initializeHandlers();
 
 		await this.polisher.add(...stylesheets);
+		this.chunker.throwIfAborted();
 
 		let startTime = performance.now();
 
@@ -160,6 +197,7 @@ class Previewer {
 
 		flow.performance = (endTime - startTime);
 		flow.size = this.size;
+		flow.pageMap = pageMap(this.chunker.pagesArea);
 
 		this.emit("rendered", flow);
 

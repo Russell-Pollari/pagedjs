@@ -1,4 +1,4 @@
-import { getBoundingClientRect, getClientRects } from "../utils/utils.js";
+import { getBoundingClientRect, getClientRects, hasLayoutBox, measureScale } from "../utils/utils.js";
 import {
 	breakInsideAvoidParentNode,
 	child,
@@ -29,6 +29,10 @@ import EventEmitter from "event-emitter";
 import Hook from "../utils/hook.js";
 
 const MAX_CHARS_PER_BREAK = 1500;
+// How many times a break may move earlier before the page is left as it is.
+const MAX_SETTLE_PASSES = 5;
+// Elements whose box is their content.
+const REPLACED_ELEMENTS = ["IMG", "svg", "SVG", "CANVAS", "VIDEO", "IFRAME", "OBJECT"];
 
 /**
  * Layout
@@ -39,8 +43,14 @@ class Layout {
 	constructor(element, hooks, options) {
 		this.element = element;
 
-		this.bounds = this.element.getBoundingClientRect();
-		this.parentBounds = this.element.offsetParent.getBoundingClientRect();
+		// Every position is measured relative to the page area and with any
+		// ancestor scale transform divided out, so layout does not depend on
+		// where the pages sit in the viewport or how they are zoomed.
+		this.scale = measureScale(this.element);
+		this.origin = { left: 0, top: 0 };
+		this.refreshOrigin();
+		this.bounds = this.toLocal(this.element.getBoundingClientRect());
+		this.parentBounds = this.element.offsetParent ? this.toLocal(this.element.offsetParent.getBoundingClientRect()) : this.bounds;
 		let gap = parseFloat(window.getComputedStyle(this.element).columnGap);
 	
 		if (gap) {
@@ -69,6 +79,38 @@ class Layout {
 
 		this.maxChars = this.settings.maxChars || MAX_CHARS_PER_BREAK;
 		this.forceRenderBreak = false;
+	}
+
+	warn(code, message, node) {
+		if (typeof this.settings.warn === "function") {
+			this.settings.warn(code, message, node);
+		}
+	}
+
+	/**
+	 * Re-read where the page area is in the viewport. It moves when the host
+	 * page scrolls, which can happen between two measurements.
+	 */
+	refreshOrigin() {
+		const rect = this.element.getBoundingClientRect();
+		this.origin = { left: rect.left, top: rect.top };
+	}
+
+	/**
+	 * A client rect in the page area's own coordinates, in layout pixels.
+	 * @param {DOMRect} rect a rect from getBoundingClientRect or getClientRects
+	 * @returns {{left: number, right: number, top: number, bottom: number, width: number, height: number}} the rect, or undefined without one
+	 */
+	toLocal(rect) {
+		if (!rect) {
+			return rect;
+		}
+		const { x, y } = this.scale;
+		const left = (rect.left - this.origin.left) / x;
+		const top = (rect.top - this.origin.top) / y;
+		const width = rect.width / x;
+		const height = rect.height / y;
+		return { left, top, width, height, right: left + width, bottom: top + height };
 	}
 
 	async renderTo(wrapper, source, breakToken, bounds = this.bounds) {
@@ -107,6 +149,7 @@ class Layout {
 
 				if (newBreakToken && newBreakToken.equals(prevBreakToken)) {
 					console.warn("Unable to layout item: ", prevNode);
+					this.warn("unable-to-layout", "Unable to layout item", prevNode);
 					this.hooks && this.hooks.beforeRenderResult.trigger(undefined, wrapper, this);
 					return new RenderResult(undefined, new OverflowContentError("Unable to layout item", [prevNode]));
 				}
@@ -138,6 +181,7 @@ class Layout {
 
 				if (newBreakToken && newBreakToken.equals(prevBreakToken)) {
 					console.warn("Unable to layout item: ", node);
+					this.warn("unable-to-layout", "Unable to layout item", node);
 					let after = newBreakToken.node && nodeAfter(newBreakToken.node);
 					if (after) {
 						newBreakToken = new BreakToken(after);
@@ -215,6 +259,7 @@ class Layout {
 
 				if (newBreakToken && newBreakToken.equals(prevBreakToken)) {
 					console.warn("Unable to layout item: ", node);
+					this.warn("unable-to-layout", "Unable to layout item", node);
 					let after = newBreakToken.node && nodeAfter(newBreakToken.node);
 					if (after) {
 						newBreakToken = new BreakToken(after);
@@ -512,22 +557,122 @@ class Layout {
 			if (breakToken && breakToken.node && extract) {
 				let removed = this.removeOverflow(overflow, breakLetter);
 				this.hooks && this.hooks.afterOverflowRemoved.trigger(removed, rendered, this);
+				breakToken = this.settleBreakToken(breakToken, rendered, source, bounds, prevBreakToken);
 			}
 
 		}
 		return breakToken;
 	}
 
+	/**
+	 * Cutting the overflow off can make what stays behind overflow again: the
+	 * element that was cut gets its trailing padding, margin or border back,
+	 * and if that no longer fits the browser moves the whole fragment (a table
+	 * row, a block that avoids breaks) past the page edge, where it is clipped
+	 * and never continued. Look again, and move the break earlier until the
+	 * page holds only what fits.
+	 * @param {BreakToken} breakToken the break just made
+	 * @param {Element} rendered the page's content wrapper
+	 * @param {Node} source the source document
+	 * @param {object} bounds the page area, in local coordinates
+	 * @param {BreakToken} [prevBreakToken] where this page started
+	 * @returns {BreakToken} the break to continue the next page from
+	 */
+	settleBreakToken(breakToken, rendered, source, bounds, prevBreakToken) {
+		for (let pass = 0; pass < MAX_SETTLE_PASSES; pass++) {
+			let overflow = this.findOverflow(rendered, bounds);
+			if (!overflow) {
+				break;
+			}
+
+			// Never empty the page: content that fits on no page stays where
+			// it is, and the chunker reports it as clipped.
+			let before = document.createRange();
+			before.setStart(rendered, 0);
+			before.setEnd(overflow.startContainer, overflow.startOffset);
+			let kept = before.cloneContents();
+			if (!kept.textContent.trim().length && !kept.querySelector("img, svg, canvas, video, hr")) {
+				break;
+			}
+
+			let earlier = this.createBreakToken(overflow, rendered, source);
+			if (!earlier || !earlier.node || earlier.equals(breakToken) ||
+					(prevBreakToken && earlier.equals(prevBreakToken))) {
+				break;
+			}
+
+			let breakLetter;
+			if (earlier.offset && earlier.node.textContent) {
+				breakLetter = earlier.node.textContent.charAt(earlier.offset);
+			}
+			let removed = this.removeOverflow(overflow, breakLetter);
+			this.hooks && this.hooks.afterOverflowRemoved.trigger(removed, rendered, this);
+			breakToken = earlier;
+		}
+		return breakToken;
+	}
+
 	hasOverflow(element, bounds = this.bounds) {
 		let constrainingElement = element && element.parentNode; // this gets the element, instead of the wrapper for the width workaround
-		let {width, height} = element.getBoundingClientRect();
+		let {width, height} = this.toLocal(element.getBoundingClientRect());
 		let scrollWidth = constrainingElement ? constrainingElement.scrollWidth : 0;
 		let scrollHeight = constrainingElement ? constrainingElement.scrollHeight : 0;
 		return Math.max(Math.floor(width), scrollWidth) > Math.round(bounds.width) ||
 			Math.max(Math.floor(height), scrollHeight) > Math.round(bounds.height);
 	}
 
+	/**
+	 * Whether laid-out content still extends past the page area: something
+	 * that could not be broken was left on the page, and the page clips it.
+	 * @param {Element} rendered the page's content wrapper
+	 * @param {object} bounds the page area, in local coordinates
+	 * @returns {boolean} true when content is cut off
+	 */
+	isClipped(rendered, bounds = this.bounds) {
+		if (!rendered || !rendered.firstChild) {
+			return false;
+		}
+		this.refreshOrigin();
+		// Only content counts: text and replaced elements. The trailing padding
+		// or border of a block that was cut can sit past the edge harmlessly.
+		// A line of text is cut off when it starts past the edge; an image is
+		// cut off as soon as part of it is.
+		const isPast = (clientRect, isReplaced) => {
+			if (!clientRect.width || !clientRect.height) {
+				return false;
+			}
+			let rect = this.toLocal(clientRect);
+			return rect.left >= bounds.right ||
+				(isReplaced ? rect.bottom > bounds.bottom + 1 : rect.top >= bounds.bottom - 1);
+		};
+		let walker = document.createTreeWalker(rendered, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+		let range = document.createRange();
+		let node;
+		while ((node = walker.nextNode())) {
+			let rects;
+			let isReplaced = !isText(node);
+			if (isText(node)) {
+				if (!node.textContent.trim().length) {
+					continue;
+				}
+				range.selectNodeContents(node);
+				rects = range.getClientRects();
+			} else if (REPLACED_ELEMENTS.includes(node.nodeName)) {
+				rects = node.getClientRects();
+			} else {
+				continue;
+			}
+			for (let i = 0; i < rects.length; i++) {
+				if (isPast(rects[i], isReplaced)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	findOverflow(rendered, bounds = this.bounds, gap = this.gap) {
+		this.refreshOrigin();
 		if (!this.hasOverflow(rendered, bounds)) return;
 
 		let start = Math.floor(bounds.left);
@@ -549,8 +694,25 @@ class Layout {
 			prev = undefined;
 			br = undefined;
 
+			let raw = node && getBoundingClientRect(node);
+			if (node && raw && !raw.width && !raw.height && !hasLayoutBox(node)) {
+				// Not laid out (display: none, a <style> element), so it cannot
+				// be where the page overflows. Its all-zero rect would otherwise
+				// be read as a position.
+				if (isElement(node) && window.getComputedStyle(node).display === "contents") {
+					// No box of its own, but its children have them.
+					continue;
+				}
+				let after = nodeAfter(node, rendered);
+				if (!after) {
+					break;
+				}
+				walker = walk(after, rendered);
+				continue;
+			}
+
 			if (node) {
-				let pos = getBoundingClientRect(node);
+				let pos = this.toLocal(raw);
 				let left = Math.round(pos.left);
 				let right = Math.floor(pos.right);
 				let top = Math.round(pos.top);
@@ -646,7 +808,7 @@ class Layout {
 					left = 0;
 					top = 0;
 					for (var i = 0; i != rects.length; i++) {
-						rect = rects[i];
+						rect = this.toLocal(rects[i]);
 						if (rect.width > 0 && (!left || rect.left > left)) {
 							left = rect.left;
 						}
@@ -746,7 +908,7 @@ class Layout {
 				break;
 			}
 
-			pos = getBoundingClientRect(word);
+			pos = this.toLocal(getBoundingClientRect(word));
 
 			left = Math.floor(pos.left);
 			right = Math.floor(pos.right);
@@ -771,7 +933,7 @@ class Layout {
 						break;
 					}
 
-					pos = getBoundingClientRect(letter);
+					pos = this.toLocal(getBoundingClientRect(letter));
 					left = Math.floor(pos.left);
 					top = Math.floor(pos.top);
 

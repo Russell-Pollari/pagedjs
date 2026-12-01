@@ -1,0 +1,26 @@
+[
+	{
+		"page": 1,
+		"start": 0,
+		"chars": 2954,
+		"firstId": "col1",
+		"lastId": "s12-hidden",
+		"head": "ExampleArchitects1Exampl"
+	},
+	{
+		"page": 2,
+		"start": 2954,
+		"chars": 2911,
+		"firstId": "s13",
+		"lastId": "s24-hidden",
+		"head": "Label13Section13.Loremip"
+	},
+	{
+		"page": 3,
+		"start": 5865,
+		"chars": 1809,
+		"firstId": "s25",
+		"lastId": "s30-b",
+		"head": "Label25Section25.Loremip"
+	}
+]

@@ -7,6 +7,7 @@ import {
 	registerHandlers,
 	initializeHandlers
 } from "./utils/handlers.js";
+import { pageMap, samePageMap } from "./utils/pagemap.js";
 
 export {
 	Chunker,
@@ -15,5 +16,7 @@ export {
 	Handler,
 	registeredHandlers,
 	registerHandlers,
-	initializeHandlers
+	initializeHandlers,
+	pageMap,
+	samePageMap
 };

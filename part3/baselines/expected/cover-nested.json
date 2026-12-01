@@ -1,0 +1,34 @@
+[
+	{
+		"page": 1,
+		"start": 0,
+		"chars": 3215,
+		"firstId": "col1",
+		"lastId": "s14-b",
+		"head": "ExampleArchitects1Exampl"
+	},
+	{
+		"page": 2,
+		"start": 3215,
+		"chars": 3091,
+		"firstId": "s15",
+		"lastId": "s25-b",
+		"head": "nostrudexercitationullam"
+	},
+	{
+		"page": 3,
+		"start": 6306,
+		"chars": 3204,
+		"firstId": "s26",
+		"lastId": "s39-b",
+		"head": "Label26Section26.Loremip"
+	},
+	{
+		"page": 4,
+		"start": 9510,
+		"chars": 573,
+		"firstId": "s40",
+		"lastId": "s40-b",
+		"head": "nostrudexercitationullam"
+	}
+]

@@ -85,6 +85,9 @@ const TEMPLATE = `
 	</div>
 </div>`;
 
+// Runs the next task without waiting for a paint.
+const immediateTick = (callback) => Promise.resolve().then(callback);
+
 /**
  * Chop up text into flows
  * @class
@@ -93,7 +96,12 @@ class Chunker {
 	constructor(content, renderTo, options) {
 		// this.preview = preview;
 
-		this.settings = options || {};
+		// A copy: the chunker adds its own entries for pages and layouts.
+		this.settings = Object.assign({}, options);
+		this.settings.warn = this.warn.bind(this);
+
+		this.warnings = [];
+		this.aborted = false;
 
 		this.hooks = {};
 		this.hooks.beforeParsed = new Hook(this);
@@ -115,7 +123,7 @@ class Chunker {
 		this.pages = [];
 		this.total = 0;
 
-		this.q = new Queue(this);
+		this.q = new Queue(this, this.settings.schedule === "immediate" ? immediateTick : undefined);
 		this.stopped = false;
 		this.rendered = false;
 
@@ -144,8 +152,47 @@ class Chunker {
 
 	}
 
+	/**
+	 * Record something that went wrong without stopping the layout, so the
+	 * caller can see it on the result as well as in the console.
+	 * @param {string} code a stable identifier, e.g. "unable-to-layout"
+	 * @param {string} message a readable description
+	 * @param {Node} [node] the node involved
+	 * @returns {void}
+	 */
+	warn(code, message, node) {
+		let warning = {
+			code,
+			message,
+			page: this.total,
+			ref: node && node.dataset ? node.dataset.ref : undefined,
+			id: node && node.id ? node.id : undefined,
+			nodeName: node ? node.nodeName : undefined
+		};
+		this.warnings.push(warning);
+		this.emit("warning", warning);
+	}
+
+	/**
+	 * Stop a layout in progress. The pending flow() rejects with an AbortError.
+	 * @returns {void}
+	 */
+	abort() {
+		this.aborted = true;
+		this.stop();
+	}
+
+	throwIfAborted() {
+		if (this.aborted) {
+			throw new DOMException("Layout aborted", "AbortError");
+		}
+	}
+
 	async flow(content, renderTo) {
 		let parsed;
+
+		this.warnings = [];
+		this.throwIfAborted();
 
 		await this.hooks.beforeParsed.trigger(content, this);
 
@@ -168,9 +215,11 @@ class Chunker {
 		await this.hooks.afterParsed.trigger(parsed, this);
 
 		await this.loadFonts();
+		this.throwIfAborted();
 
 		let rendered = await this.render(parsed, this.breakToken);
 		while (rendered.canceled) {
+			this.throwIfAborted();
 			this.start();
 			rendered = await this.render(parsed, this.breakToken);
 		}
@@ -356,10 +405,17 @@ class Chunker {
 					// loop
 					let err = new OverflowContentError("Layout repeated", [breakToken.node]);
 					console.error("Layout repeated at: ", breakToken.node);
+					this.warn("layout-repeated", "Layout repeated: the same break was found twice", breakToken.node);
 					return err;
 				} else {
 					tokens.push(newToken);
 				}
+			}
+
+			// Content that could not be broken (a block taller than the page, an
+			// oversized image) stays on the page and is clipped. Say so.
+			if (page.layoutMethod && page.wrapper && page.layoutMethod.isClipped(page.wrapper)) {
+				this.warn("content-clipped", "Content does not fit on the page and is clipped", page.wrapper && page.wrapper.lastElementChild);
 			}
 
 			await this.hooks.afterPageLayout.trigger(page.element, page, breakToken, this);
@@ -427,6 +483,7 @@ class Chunker {
 			// Listen for page overflow
 			page.onOverflow((overflowToken) => {
 				console.warn("overflow on", page.id, overflowToken);
+				this.warn("page-overflow", "A page overflowed after layout and was laid out again", overflowToken && overflowToken.node);
 
 				// Only reflow while rendering
 				if (this.rendered) {

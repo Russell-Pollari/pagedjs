@@ -260,3 +260,36 @@ export const requestIdleCallback = typeof window !== "undefined" && ("requestIdl
 export function CSSValueToString(obj) {
 	return obj.value + (obj.unit || "");
 }
+/**
+ * The scale a transform on an ancestor applies to an element's client rects.
+ * Client rects are in viewport pixels, after transforms; layout sizes
+ * (offsetWidth, scrollHeight, CSS lengths) are before them. Measured with a
+ * probe of a known size, so it does not depend on the element's own rounding.
+ * @param {HTMLElement} element an element in the document
+ * @returns {{x: number, y: number}} 1 for no scaling
+ */
+export function measureScale(element) {
+	const SIZE = 1000;
+	if (!element || !element.ownerDocument || !element.isConnected) {
+		return { x: 1, y: 1 };
+	}
+	const probe = element.ownerDocument.createElement("div");
+	probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:${SIZE}px;height:${SIZE}px;margin:0;padding:0;border:0;transform:none;`;
+	element.appendChild(probe);
+	const rect = probe.getBoundingClientRect();
+	probe.remove();
+	const snap = (value) => (!value || !isFinite(value) || Math.abs(value - 1) < 0.0005) ? 1 : value;
+	return { x: snap(rect.width / SIZE), y: snap(rect.height / SIZE) };
+}
+
+/**
+ * Whether a node has a layout box. A node without one (display: none, a
+ * <style> element, text inside either) reports an all-zero client rect, which
+ * says nothing about where it is.
+ * @param {Node} node an element or text node
+ * @returns {boolean} false when the node is not laid out
+ */
+export function hasLayoutBox(node) {
+	const rects = getClientRects(node);
+	return !rects || rects.length > 0;
+}

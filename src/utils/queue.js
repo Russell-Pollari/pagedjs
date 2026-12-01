@@ -6,10 +6,13 @@ import {defer} from "./utils.js";
  * @param {scope} context what this will resolve to in the tasks
  */
 class Queue {
-	constructor(context){
+	constructor(context, tick){
 		this._q = [];
 		this.context = context;
-		this.tick = requestAnimationFrame;
+		// A frame per task by default. A caller that only needs the result
+		// (a hidden preview, a server render) can pass a tick that does not
+		// wait for the next paint, which browsers throttle in background tabs.
+		this.tick = tick || requestAnimationFrame;
 		this.running = false;
 		this.paused = false;
 	}
