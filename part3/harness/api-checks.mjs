@@ -77,6 +77,28 @@ const open = async () => {
 	await page.close();
 }
 
+// A footer taller than the bottom margin grows the margin; no footer leaves page 1 alone.
+{
+	const page = await open();
+	const result = await page.evaluate(async () => {
+		const html = Array.from({ length: 30 }, (_, i) => `<p id="p${i}">Paragraph ${i}. ${"Lorem ipsum dolor sit amet. ".repeat(12)}</p>`).join("");
+		const base = { html, hostCss: "body { font: 14px/1.4 Helvetica, Arial, sans-serif; margin: 0 } p { margin: 0 0 8px; }" };
+		const margins = { top: "2cm", right: "2cm", bottom: "1.5cm", left: "2cm" };
+		const tall = await window.Part3Paginate.paginate({ ...base, page: { margins, footer: { html: "<p>One</p><p>Two</p><p>Three</p><p>Four</p><p>Five</p>", box: "bottom-center", style: "width: 100%; vertical-align: top;", elementStyle: "width: 100%;", className: "cover-running-footer", fitMargin: { gap: 30, min: 56.7 } } } });
+		const footer = tall.frame.contentDocument.querySelector(".pagedjs_margin-bottom .cover-running-footer");
+		const marginBox = tall.frame.contentDocument.querySelector(".pagedjs_margin-bottom");
+		const none = await window.Part3Paginate.paginate({ ...base, page: { margins } });
+		const firstPageText = none.frame.contentDocument.querySelector(".pagedjs_page_content").textContent.trim().length;
+		const found = { bottom: tall.page.margins.bottom, footerHeight: footer.offsetHeight, boxHeight: marginBox.offsetHeight, noFooterBottom: none.page.margins.bottom, firstPageText, tallPages: tall.pageCount, nonePages: none.pageCount };
+		tall.destroy();
+		none.destroy();
+		return found;
+	});
+	check("a tall footer grows the bottom margin to fit", Math.abs(parseFloat(result.bottom) - (result.footerHeight + 30)) < 1 && result.boxHeight >= result.footerHeight, JSON.stringify(result));
+	check("no footer keeps the margin and fills page 1", result.noFooterBottom === "1.5cm" && result.firstPageText > 500);
+	await page.close();
+}
+
 // Break hints written in the markup work with no CSS for the paginator to parse.
 {
 	const page = await open();

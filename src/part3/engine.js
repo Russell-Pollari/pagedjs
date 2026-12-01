@@ -5,7 +5,7 @@
 
 import BasePreviewer from "../polyfill/previewer-base.js";
 import { HANDLERS } from "./handlers.js";
-import { buildPageCss, buildRunningHtml } from "./page-config.js";
+import { buildPageCss, buildRunningHtml, fitFooterMargin } from "./page-config.js";
 
 const VERSION = "part3-1";
 const active = new Map();
@@ -77,14 +77,27 @@ export async function run(request) {
 		active.set(request.id, controller);
 	}
 
+	// A footer-fitted bottom margin is measured here, with the document's
+	// CSS and fonts in place, so a preview and a server render agree on it.
+	let page = request.page;
+	if (page && page.footer && page.footer.fitMargin) {
+		const measuring = doc.createElement("style");
+		measuring.setAttribute("data-pagedjs-ignore", "");
+		measuring.textContent = request.css || "";
+		doc.head.appendChild(measuring);
+		await doc.fonts.ready;
+		page = fitFooterMargin(page, doc);
+		measuring.remove();
+	}
+
 	const sheets = [];
 	if (request.css) {
 		sheets.push({ "document.css": request.css });
 	}
-	if (request.page) {
-		sheets.push({ "page.css": buildPageCss(request.page) });
+	if (page) {
+		sheets.push({ "page.css": buildPageCss(page) });
 	}
-	const content = `${request.page ? buildRunningHtml(request.page) : ""}${request.html}`;
+	const content = `${page ? buildRunningHtml(page) : ""}${request.html}`;
 
 	try {
 		const flow = await previewer.preview(content, sheets, doc.body, { signal: controller.signal });
@@ -95,6 +108,7 @@ export async function run(request) {
 			pageMap: flow.pageMap,
 			warnings: warnings.concat(flow.warnings),
 			size: flow.size,
+			page,
 			html: previewer.chunker.pagesArea.outerHTML,
 			css: inserted.map((style) => style.textContent).join("\n"),
 			ms: Math.round(performance.now() - started)

@@ -21,6 +21,10 @@ const MARGIN_BOXES = [
  * @property {string} [style] CSS declarations for the margin box
  * @property {string} [elementStyle] CSS declarations for the element itself
  * @property {boolean} [skipFirst] leave it off the first page
+ * @property {string} [className] extra class names for the element
+ * @property {{gap: number, min: number}} [fitMargin] footer only: grow the bottom
+ *   margin to the footer's height plus `gap` px, never below `min` px or the
+ *   configured bottom margin
  */
 
 /**
@@ -34,6 +38,8 @@ const MARGIN_BOXES = [
  * @property {{box?: string, format?: string, style?: string, skipFirst?: boolean}} [pageNumbers]
  *   format uses {page} and {pages}, e.g. "Page {page} of {pages}"
  */
+
+const classes = (base, element) => [base, element.className].filter(Boolean).join(" ");
 
 const assertBox = (box) => {
 	if (!MARGIN_BOXES.includes(box)) {
@@ -120,10 +126,54 @@ export function buildPageCss(page = {}) {
 export function buildRunningHtml(page = {}) {
 	let html = "";
 	if (page.header && page.header.html) {
-		html += `<div class="${RUNNING_HEADER_CLASS}">${page.header.html}</div>`;
+		html += `<div class="${classes(RUNNING_HEADER_CLASS, page.header)}">${page.header.html}</div>`;
 	}
 	if (page.footer && page.footer.html) {
-		html += `<div class="${RUNNING_FOOTER_CLASS}">${page.footer.html}</div>`;
+		html += `<div class="${classes(RUNNING_FOOTER_CLASS, page.footer)}">${page.footer.html}</div>`;
 	}
 	return html;
+}
+
+/**
+ * The width of the page's content area as a CSS length.
+ * @param {PageConfig} page the page
+ * @returns {string} a calc() expression
+ */
+export function contentWidth(page = {}) {
+	const requested = String(page.size || "letter");
+	const name = Object.keys(pageSizes).find((key) => key.toLowerCase() === requested.toLowerCase());
+	let width = requested.trim().split(/\s+/)[0];
+	if (name) {
+		const size = pageSizes[name];
+		const side = page.orientation === "landscape" ? size.height : size.width;
+		width = `${side.value}${side.unit}`;
+	}
+	const margins = page.margins || {};
+	return `calc(${width} - ${margins.left || "0px"} - ${margins.right || "0px"})`;
+}
+
+/**
+ * Resolve `footer.fitMargin`: measure the footer in the document it will be
+ * laid out in, and return the page with its bottom margin grown to hold it.
+ * Call once the document's CSS and fonts are in place.
+ * @param {PageConfig} page the page
+ * @param {Document} doc the document to measure in
+ * @returns {PageConfig} the page to lay out with
+ */
+export function fitFooterMargin(page, doc) {
+	const footer = page && page.footer;
+	if (!footer || !footer.html || !footer.fitMargin) {
+		return page;
+	}
+	const margins = page.margins || {};
+	const probe = doc.createElement("div");
+	probe.style.cssText = "position:absolute;visibility:hidden;left:0;top:0;";
+	probe.innerHTML = `<div data-p3-margin style="height:${margins.bottom || "0px"}"></div>` +
+		`<div data-p3-footer class="${classes("", footer)}" style="width:${contentWidth(page)};${footer.elementStyle || ""}">${footer.html}</div>`;
+	doc.body.appendChild(probe);
+	const configured = probe.querySelector("[data-p3-margin]").getBoundingClientRect().height;
+	const height = probe.querySelector("[data-p3-footer]").getBoundingClientRect().height;
+	probe.remove();
+	const bottom = Math.max(footer.fitMargin.min || 0, configured, height + (footer.fitMargin.gap || 0));
+	return Object.assign({}, page, { margins: Object.assign({}, margins, { bottom: `${bottom}px` }) });
 }
