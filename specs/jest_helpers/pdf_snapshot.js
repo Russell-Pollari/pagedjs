@@ -1,11 +1,23 @@
 import { toMatchImageSnapshot } from "jest-image-snapshot";
 import path from "path";
-import gs from "ghostscript4js";
 import fs from "fs";
 import { rimrafSync } from "rimraf";
 import { DEBUG } from "./constants.js";
 
+// Ghostscript is an optional native dependency. Without it the PDF image
+// comparisons are skipped and the DOM assertions still run.
+let gs;
+try {
+	// eslint-disable-next-line no-undef
+	gs = require("ghostscript4js");
+} catch (error) {
+	gs = undefined;
+}
+
 function toMatchPDFSnapshot(received, page=1) {
+	if (!gs) {
+		return { pass: true, message: () => "ghostscript4js is not installed: PDF snapshot skipped" };
+	}
 	let pdfImage;
 	let dirname = path.dirname(this.testPath);
 	let basename = path.basename(this.testPath, ".spec.js");

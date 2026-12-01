@@ -1,0 +1,19 @@
+html, body, div, p, table, tbody, tr, td, th, h1, h2, h3, ul, li { margin: 0; padding: 0; border: 0; }
+body { font-family: Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.25; color: #111; }
+table { border-collapse: collapse; border-spacing: 0; }
+td { vertical-align: top; }
+
+@page { size: letter portrait; margin: 2cm 1.5cm 1.5cm;
+	@bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; }
+	@bottom-left { content: element(footer); font-size: 8pt; }
+	@top-right { content: element(header); } }
+@page :first { @top-right { content: none; } }
+.running-footer { position: running(footer); font-size: 8pt; }
+.running-header { position: running(header); }
+.break-before { break-before: page; }
+h1 { font-size: 28px; margin-bottom: 12px; } h2 { font-size: 20px; margin: 12px 0 8px; } h3 { font-size: 15px; margin: 8px 0 4px; }
+p { margin-bottom: 6px; } li { margin-left: 18px; }
+.item { padding-bottom: 8px; border-bottom: 1px solid #ccc; }
+.photos { display: flex; gap: 12px; break-inside: avoid; margin: 6px 0; }
+.grid { width: 100%; margin: 6px 0; } .grid td { border: 1px solid #999; padding: 4px; font-size: 12px; }
+.grid tr { break-inside: avoid; }

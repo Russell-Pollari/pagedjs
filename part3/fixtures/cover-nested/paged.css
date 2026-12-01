@@ -1,0 +1,8 @@
+html, body, div, p, table, tbody, tr, td, th, h1, h2, h3, ul, li { margin: 0; padding: 0; border: 0; }
+body { font-family: Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.25; color: #111; }
+table { border-collapse: collapse; border-spacing: 0; }
+td { vertical-align: top; }
+
+@page { size: letter portrait; margin: 1.5cm 2cm 90px 2cm;
+	@bottom-center { content: element(footer); width: 100%; vertical-align: top; } }
+.cover-running-footer { position: running(footer); width: 100%; font-size: 10px; }

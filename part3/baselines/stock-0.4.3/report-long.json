@@ -1,0 +1,162 @@
+[
+	{
+		"page": 1,
+		"start": 0,
+		"chars": 209,
+		"firstId": "cover",
+		"lastId": "cover",
+		"head": "ExampleArchitectsProject"
+	},
+	{
+		"page": 2,
+		"start": 209,
+		"chars": 72,
+		"firstId": "toc",
+		"lastId": "toc",
+		"head": "ContentsSection1Section2"
+	},
+	{
+		"page": 3,
+		"start": 281,
+		"chars": 1832,
+		"firstId": "s1",
+		"lastId": "s1-i6",
+		"head": "Section11.1ObservationIt"
+	},
+	{
+		"page": 4,
+		"start": 2113,
+		"chars": 1831,
+		"firstId": "s1-i7",
+		"lastId": "s1-i12",
+		"head": "1.7ObservationItem1.7.Lo"
+	},
+	{
+		"page": 5,
+		"start": 3944,
+		"chars": 1350,
+		"firstId": "s2",
+		"lastId": "s2-i5-r4",
+		"head": "Section22.1ObservationIt"
+	},
+	{
+		"page": 6,
+		"start": 5294,
+		"chars": 1776,
+		"firstId": "s2-i5-r5",
+		"lastId": "s2-i11",
+		"head": "Row4Loremipsumdolorsitam"
+	},
+	{
+		"page": 7,
+		"start": 7070,
+		"chars": 1462,
+		"firstId": "s2-i12",
+		"lastId": "s3-i4",
+		"head": "Item2.11.Loremipsumdolor"
+	},
+	{
+		"page": 8,
+		"start": 8532,
+		"chars": 1946,
+		"firstId": "s3-i5",
+		"lastId": "s3-i10-r1",
+		"head": "3.5ObservationItem3.5.Lo"
+	},
+	{
+		"page": 9,
+		"start": 10478,
+		"chars": 1717,
+		"firstId": "s3-i10-r2",
+		"lastId": "s4-i4",
+		"head": "Row2Loremipsumdolorsitam"
+	},
+	{
+		"page": 10,
+		"start": 12195,
+		"chars": 1291,
+		"firstId": "s4-i5",
+		"lastId": "s4-i9",
+		"head": "4.5ObservationItem4.5.Lo"
+	},
+	{
+		"page": 11,
+		"start": 13486,
+		"chars": 1825,
+		"firstId": "s4-i10",
+		"lastId": "s5-i2",
+		"head": "Item4.9.Loremipsumdolors"
+	},
+	{
+		"page": 12,
+		"start": 15311,
+		"chars": 1824,
+		"firstId": "s5-i3",
+		"lastId": "s5-i8",
+		"head": "5.3ObservationItem5.3.Lo"
+	},
+	{
+		"page": 13,
+		"start": 17135,
+		"chars": 1461,
+		"firstId": "s5-i9",
+		"lastId": "s5-i12",
+		"head": "5.9ObservationItem5.9.Lo"
+	},
+	{
+		"page": 14,
+		"start": 18596,
+		"chars": 1832,
+		"firstId": "s6",
+		"lastId": "s6-i6",
+		"head": "Section66.1ObservationIt"
+	},
+	{
+		"page": 15,
+		"start": 20428,
+		"chars": 1831,
+		"firstId": "s6-i7",
+		"lastId": "s6-i12",
+		"head": "6.7ObservationItem6.7.Lo"
+	},
+	{
+		"page": 16,
+		"start": 22259,
+		"chars": 1350,
+		"firstId": "s7",
+		"lastId": "s7-i5-r4",
+		"head": "Section77.1ObservationIt"
+	},
+	{
+		"page": 17,
+		"start": 23609,
+		"chars": 1776,
+		"firstId": "s7-i5-r5",
+		"lastId": "s7-i11",
+		"head": "Row4Loremipsumdolorsitam"
+	},
+	{
+		"page": 18,
+		"start": 25385,
+		"chars": 1462,
+		"firstId": "s7-i12",
+		"lastId": "s8-i4",
+		"head": "Item7.11.Loremipsumdolor"
+	},
+	{
+		"page": 19,
+		"start": 26847,
+		"chars": 1946,
+		"firstId": "s8-i5",
+		"lastId": "s8-i10-r1",
+		"head": "8.5ObservationItem8.5.Lo"
+	},
+	{
+		"page": 20,
+		"start": 28793,
+		"chars": 792,
+		"firstId": "s8-i10-r2",
+		"lastId": "s8-i12",
+		"head": "Row2Loremipsumdolorsitam"
+	}
+]

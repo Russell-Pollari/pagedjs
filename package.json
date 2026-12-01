@@ -40,6 +40,7 @@
     "jest-environment-jsdom": "^29.5.0",
     "jest-image-snapshot": "^6.1.0",
     "playwright-core": "^1.32.3",
+    "puppeteer": "^22.15.0",
     "rimraf": "^5.0.0",
     "rollup": "^3.20.6",
     "rollup-plugin-license": "^3.0.1",

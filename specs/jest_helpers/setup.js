@@ -27,7 +27,9 @@ export default async function() {
 	let args = CI ? ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"] : ["--disable-dev-shm-usage"];
 	const browser = await chromium.launchServer({
 		headless: !DEBUG,
-		args: args
+		args: args,
+		// Use an already installed Chromium instead of Playwright's own.
+		executablePath: process.env.SPECS_CHROMIUM || undefined
 	});
 	global.browser = browser;
 	mkdirp.sync(DIR);
