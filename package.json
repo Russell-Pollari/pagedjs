@@ -9,11 +9,18 @@
   "browser": "dist/paged.js",
   "type": "module",
   "exports": {
-    "import": "./src/index.js",
-    "require": "./lib/index.cjs",
-    "browser": "./dist/paged.js",
-    "polyfill": "./dist/paged.polyfill.js",
-    "default": "./src/index.js"
+    ".": {
+      "import": "./src/index.js",
+      "require": "./lib/index.cjs",
+      "browser": "./dist/paged.js",
+      "default": "./src/index.js"
+    },
+    "./paginate": "./dist/part3-paginate.esm.js",
+    "./engine": "./dist/part3-engine.js",
+    "./page-config": "./src/part3/page-config.js",
+    "./polyfill": "./dist/paged.polyfill.js",
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@babel/polyfill": "^7.10.1",
@@ -49,7 +56,7 @@
     "rollup-plugin-serve": "^2.0.2"
   },
   "scripts": {
-    "build": "rollup -c",
+    "build": "rollup -c && rollup -c part3/rollup.config.js",
     "start": "rollup -w -c rollup.server.config.js",
     "test": "npm run lint && jest",
     "specs": "npm run pretest && jest --config=specs/jest.config.js",
@@ -62,7 +69,9 @@
     "docker-build": "docker build -t pagedmedia/pagedjs .",
     "docker-test": "docker build -t pagedmedia/pagedjs . && docker run -it --rm --ipc=host --user pwuser --security-opt 'seccomp=seccomp.json' -v $(pwd)/specs:/home/pwuser/pagedjs/specs pagedmedia/pagedjs npm test",
     "docker-specs": "docker build -t pagedmedia/pagedjs . && docker run -it --rm --ipc=host -v $(pwd)/specs:/home/pwuser/pagedjs/specs pagedmedia/pagedjs npm run specs",
-    "docker-update-specs": "docker build -t pagedmedia/pagedjs . && docker run -it --rm --ipc=host -v $(pwd)/specs:/home/pwuser/pagedjs/specs pagedmedia/pagedjs npm run specs -- -u"
+    "docker-update-specs": "docker build -t pagedmedia/pagedjs . && docker run -it --rm --ipc=host -v $(pwd)/specs:/home/pwuser/pagedjs/specs pagedmedia/pagedjs npm run specs -- -u",
+    "part3:build": "rollup -c && rollup -c part3/rollup.config.js",
+    "part3:test": "node part3/harness/matrix.mjs && node part3/harness/matrix.mjs --schedule immediate && node part3/harness/checks.mjs && node part3/harness/parity.mjs && node part3/harness/api-checks.mjs"
   },
   "repository": {
     "type": "git",
